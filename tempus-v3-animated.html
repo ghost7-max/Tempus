@@ -1,0 +1,1502 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tempus — Your Life in Time</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,600;0,700;1,300;1,600&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+/* ============================================================
+   CUSTOM CURSOR
+   ============================================================ */
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; cursor:none !important; }
+
+.cursor {
+  position:fixed; width:12px; height:12px; border-radius:50%;
+  background: var(--gold); pointer-events:none; z-index:99999;
+  transform:translate(-50%,-50%); transition:transform .1s, width .3s, height .3s, background .3s;
+  mix-blend-mode:difference;
+}
+.cursor-ring {
+  position:fixed; width:36px; height:36px; border-radius:50%;
+  border:1.5px solid rgba(232,200,122,.5); pointer-events:none; z-index:99998;
+  transform:translate(-50%,-50%); transition:transform .15s ease, width .4s, height .4s, border-color .3s;
+}
+.cursor.hovering { width:6px; height:6px; }
+.cursor-ring.hovering { width:54px; height:54px; border-color:rgba(232,200,122,.8); }
+
+/* ============================================================
+   ROOT
+   ============================================================ */
+:root {
+  --bg:#04030a;
+  --surface:rgba(14,12,26,.95);
+  --surface2:rgba(22,20,40,.9);
+  --border:rgba(200,180,255,.07);
+  --gold:#e8c87a; --gold2:#f5a623; --gold3:#fff0c0;
+  --lavender:#b8a9ff; --rose:#ff8fa3; --mint:#78ffd6; --sky:#7eb8ff;
+  --crimson:#ff4e6a; --amber:#ffb347;
+  --muted:#3a3560; --text:#ede8f8; --dim:#6a6488;
+  --font-head:'Cormorant Garamond',serif;
+  --font-mono:'DM Mono',monospace;
+}
+
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--bg); color: var(--text);
+  font-family: var(--font-mono); min-height:100vh;
+  overflow-x:hidden; position:relative;
+}
+
+/* ============================================================
+   ANIMATED BACKGROUND LAYERS
+   ============================================================ */
+#bg-canvas {
+  position:fixed; inset:0; z-index:0; pointer-events:none;
+}
+
+/* Aurora / nebula blobs */
+.aurora {
+  position:fixed; border-radius:50%; filter:blur(80px);
+  pointer-events:none; z-index:0; mix-blend-mode:screen;
+  animation: auroraFloat var(--ad) ease-in-out infinite alternate;
+}
+.aurora-1 { width:600px; height:400px; background:radial-gradient(ellipse,rgba(184,169,255,.18),transparent 70%); top:-100px; left:-100px; --ad:8s; }
+.aurora-2 { width:500px; height:500px; background:radial-gradient(ellipse,rgba(232,200,122,.12),transparent 70%); top:20%; right:-150px; --ad:11s; animation-delay:-4s; }
+.aurora-3 { width:700px; height:300px; background:radial-gradient(ellipse,rgba(120,255,214,.08),transparent 70%); bottom:10%; left:20%; --ad:9s; animation-delay:-6s; }
+.aurora-4 { width:400px; height:400px; background:radial-gradient(ellipse,rgba(255,143,163,.1),transparent 70%); bottom:-100px; right:10%; --ad:13s; animation-delay:-2s; }
+
+@keyframes auroraFloat {
+  0%   { transform:translate(0,0) scale(1) rotate(0deg); }
+  33%  { transform:translate(30px,-20px) scale(1.08) rotate(2deg); }
+  66%  { transform:translate(-20px,30px) scale(.95) rotate(-1deg); }
+  100% { transform:translate(20px,10px) scale(1.04) rotate(1deg); }
+}
+
+/* Floating particles */
+.particle {
+  position:fixed; border-radius:50%; pointer-events:none; z-index:0;
+  animation: particleFloat var(--pd) ease-in-out infinite;
+}
+@keyframes particleFloat {
+  0%,100% { transform:translateY(0) translateX(0) scale(1); opacity:var(--po); }
+  25%  { transform:translateY(-30px) translateX(15px) scale(1.2); }
+  50%  { transform:translateY(-15px) translateX(-20px) scale(.8); }
+  75%  { transform:translateY(-40px) translateX(10px) scale(1.1); }
+}
+
+/* Stars */
+.star {
+  position:fixed; border-radius:50%; background:#fff; pointer-events:none; z-index:0;
+  animation: starTwinkle var(--sd) ease-in-out infinite var(--sdelay);
+}
+@keyframes starTwinkle {
+  0%,100% { opacity:var(--smin); transform:scale(1); }
+  50% { opacity:var(--smax); transform:scale(1.6); }
+}
+
+/* Grain */
+.grain {
+  position:fixed; inset:0; z-index:1; pointer-events:none; opacity:.35;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.05'/%3E%3C/svg%3E");
+}
+
+/* Scanlines */
+.scanlines {
+  position:fixed; inset:0; z-index:1; pointer-events:none; opacity:.03;
+  background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(255,255,255,.15) 2px, rgba(255,255,255,.15) 3px);
+}
+
+/* ============================================================
+   SCREENS
+   ============================================================ */
+.screen { position:relative; z-index:2; display:none; min-height:100vh; }
+.screen.active { display:flex; }
+
+/* ============================================================
+   SPLASH / INTRO SCREEN
+   ============================================================ */
+#intro {
+  flex-direction:column; align-items:center; justify-content:center;
+  padding:60px 24px; text-align:center; min-height:100vh;
+}
+
+.intro-badge {
+  display:inline-flex; align-items:center; gap:10px;
+  background:rgba(232,200,122,.07); border:1px solid rgba(232,200,122,.2);
+  border-radius:100px; padding:8px 20px; font-size:10px; letter-spacing:4px;
+  text-transform:uppercase; color:var(--gold); margin-bottom:32px;
+  animation: badgePop .8s cubic-bezier(.34,1.56,.64,1) both;
+}
+@keyframes badgePop { from{opacity:0;transform:scale(.7) translateY(10px);} to{opacity:1;transform:scale(1) translateY(0);} }
+
+.intro-title {
+  font-family:var(--font-head); font-weight:700;
+  font-size:clamp(80px,16vw,160px); line-height:.85; letter-spacing:-4px;
+  background: linear-gradient(160deg, var(--gold3) 0%, var(--gold) 30%, var(--lavender) 65%, var(--rose) 100%);
+  -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text;
+  animation: titleReveal 1.2s cubic-bezier(.16,1,.3,1) .2s both;
+  position:relative;
+}
+@keyframes titleReveal {
+  from { opacity:0; transform:translateY(60px) skewY(3deg); filter:blur(8px); }
+  to   { opacity:1; transform:translateY(0) skewY(0); filter:blur(0); }
+}
+
+/* Animated underline on title */
+.intro-title::after {
+  content:''; position:absolute; bottom:-8px; left:50%; transform:translateX(-50%);
+  width:0; height:2px;
+  background:linear-gradient(90deg,transparent,var(--gold),var(--lavender),transparent);
+  animation: underlineGrow 1s 1.2s ease both;
+}
+@keyframes underlineGrow { from{width:0;} to{width:60%;} }
+
+.intro-tagline {
+  font-family:var(--font-head); font-style:italic; font-size:clamp(18px,3vw,26px);
+  color:var(--dim); margin:20px 0 52px; letter-spacing:1px;
+  animation: fadeUp .8s .6s ease both;
+}
+
+/* Animated orbs around the form */
+.form-wrap {
+  position:relative; width:100%; max-width:460px;
+  animation: fadeUp .8s .7s ease both;
+}
+.form-wrap::before,.form-wrap::after {
+  content:''; position:absolute; border-radius:50%; filter:blur(40px); pointer-events:none; z-index:-1;
+  animation: orbPulse 4s ease-in-out infinite alternate;
+}
+.form-wrap::before { width:200px; height:200px; background:rgba(184,169,255,.15); top:-60px; left:-60px; }
+.form-wrap::after  { width:180px; height:180px; background:rgba(232,200,122,.1); bottom:-40px; right:-40px; animation-delay:-2s; }
+@keyframes orbPulse { from{transform:scale(1);opacity:.8;} to{transform:scale(1.3);opacity:.4;} }
+
+.form-card {
+  background:linear-gradient(135deg,rgba(14,12,26,.97),rgba(22,18,40,.97));
+  border:1px solid rgba(232,200,122,.12);
+  border-radius:32px; padding:48px 44px; width:100%;
+  position:relative; overflow:hidden;
+  box-shadow: 0 0 80px rgba(184,169,255,.08), 0 40px 80px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.06);
+}
+/* Shimmer top border */
+.form-card::before {
+  content:''; position:absolute; top:0; left:-100%; right:0; height:1px;
+  background:linear-gradient(90deg,transparent,var(--gold),var(--lavender),transparent);
+  animation: shimmer 3s linear infinite;
+}
+@keyframes shimmer { 0%{left:-100%;} 100%{left:100%;} }
+
+.form-card::after {
+  content:''; position:absolute; inset:0; border-radius:32px; pointer-events:none;
+  background:radial-gradient(ellipse 80% 50% at 50% 0%, rgba(232,200,122,.04), transparent);
+}
+
+.form-card h2 {
+  font-family:var(--font-head); font-size:28px; font-weight:600; letter-spacing:-.5px;
+  background:linear-gradient(135deg,var(--text),var(--gold));
+  -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text;
+  margin-bottom:6px;
+}
+.form-sub { font-size:11px; color:var(--dim); margin-bottom:32px; line-height:1.8; }
+.field { margin-bottom:18px; }
+.field label {
+  display:block; font-size:9px; letter-spacing:3px; text-transform:uppercase;
+  color:var(--dim); margin-bottom:9px; transition:color .2s;
+}
+.field:focus-within label { color:var(--gold); }
+.field input, .field select {
+  width:100%; background:rgba(22,20,40,.8); border:1px solid rgba(200,180,255,.1);
+  border-radius:14px; padding:14px 18px; color:var(--text);
+  font-family:var(--font-mono); font-size:14px; outline:none; transition:all .3s;
+  appearance:none;
+  box-shadow:inset 0 2px 8px rgba(0,0,0,.2);
+}
+.field input:focus, .field select:focus {
+  border-color:rgba(232,200,122,.5);
+  box-shadow:0 0 0 3px rgba(232,200,122,.06), inset 0 2px 8px rgba(0,0,0,.2), 0 0 20px rgba(232,200,122,.08);
+  transform:translateY(-1px);
+}
+.field input::placeholder { color:var(--muted); }
+
+.life-row {
+  display:flex; gap:12px; align-items:center;
+  background:rgba(22,20,40,.8); border:1px solid rgba(200,180,255,.1);
+  border-radius:14px; padding:14px 18px;
+}
+.life-slider {
+  -webkit-appearance:none; appearance:none; flex:1; height:3px;
+  background:linear-gradient(90deg,var(--gold),var(--lavender)); border-radius:3px; outline:none; cursor:pointer;
+}
+.life-slider::-webkit-slider-thumb {
+  -webkit-appearance:none; width:18px; height:18px; border-radius:50%;
+  background:linear-gradient(135deg,var(--gold),var(--gold2)); cursor:pointer;
+  box-shadow:0 0 12px rgba(232,200,122,.6), 0 0 24px rgba(232,200,122,.3);
+  transition:transform .2s;
+}
+.life-slider::-webkit-slider-thumb:hover { transform:scale(1.3); }
+.life-val { font-size:14px; color:var(--gold); min-width:30px; text-align:right; font-weight:500; }
+
+.begin-btn {
+  width:100%; padding:18px; border:none; border-radius:16px; margin-top:12px;
+  background:linear-gradient(135deg,var(--gold),var(--gold2),#d4881c);
+  color:#0a0808; font-family:var(--font-mono); font-size:13px; font-weight:500;
+  letter-spacing:3px; text-transform:uppercase; cursor:pointer; transition:all .3s;
+  position:relative; overflow:hidden;
+  box-shadow:0 4px 30px rgba(232,200,122,.35), 0 0 60px rgba(232,200,122,.1);
+}
+.begin-btn::before {
+  content:''; position:absolute; top:-50%; left:-50%; width:200%; height:200%;
+  background:linear-gradient(45deg,transparent 40%,rgba(255,255,255,.25) 50%,transparent 60%);
+  transform:translateX(-100%); transition:transform .6s;
+}
+.begin-btn:hover { transform:translateY(-3px); box-shadow:0 8px 40px rgba(232,200,122,.5), 0 0 80px rgba(232,200,122,.15); }
+.begin-btn:hover::before { transform:translateX(100%); }
+.begin-btn:active { transform:translateY(0); }
+
+/* ============================================================
+   DASHBOARD
+   ============================================================ */
+#dashboard { flex-direction:column; min-height:100vh; }
+
+.dash-header {
+  display:flex; align-items:center; justify-content:space-between;
+  padding:16px 32px; border-bottom:1px solid var(--border);
+  position:sticky; top:0; z-index:20;
+  background:rgba(4,3,10,.85); backdrop-filter:blur(24px) saturate(1.5);
+  gap:12px;
+}
+.dash-logo {
+  font-family:var(--font-head); font-size:22px; font-weight:700; letter-spacing:-1px;
+  background:linear-gradient(135deg,var(--gold3),var(--gold),var(--lavender));
+  -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text;
+  position:relative;
+}
+/* Logo underline pulse */
+.dash-logo::after {
+  content:''; position:absolute; bottom:-2px; left:0; right:0; height:1px;
+  background:linear-gradient(90deg,var(--gold),var(--lavender));
+  animation: logoPulse 2s ease-in-out infinite;
+}
+@keyframes logoPulse { 0%,100%{opacity:.3;} 50%{opacity:1;} }
+
+.greeting {
+  font-size:11px; color:var(--dim); letter-spacing:1px; flex:1; text-align:center;
+  animation: fadeIn .5s ease both;
+}
+.header-right { display:flex; gap:8px; align-items:center; }
+.h-btn {
+  background:rgba(22,20,40,.8); border:1px solid var(--border); border-radius:10px;
+  color:var(--dim); cursor:pointer; font-family:var(--font-mono); font-size:11px;
+  padding:8px 14px; transition:all .3s; letter-spacing:.5px; white-space:nowrap;
+  position:relative; overflow:hidden;
+}
+.h-btn::before { content:''; position:absolute; inset:0; background:linear-gradient(135deg,rgba(232,200,122,.08),transparent); opacity:0; transition:opacity .3s; }
+.h-btn:hover { color:var(--gold); border-color:rgba(232,200,122,.3); transform:translateY(-1px); }
+.h-btn:hover::before { opacity:1; }
+.h-btn.music-on { color:var(--gold); border-color:rgba(232,200,122,.4); animation:musicPulse 1.5s ease-in-out infinite; }
+@keyframes musicPulse { 0%,100%{box-shadow:0 0 0 0 rgba(232,200,122,0);} 50%{box-shadow:0 0 0 6px rgba(232,200,122,.08);} }
+
+.dash-body { flex:1; padding:32px; max-width:1140px; margin:0 auto; width:100%; }
+
+/* ============================================================
+   TABS — glowing pill style
+   ============================================================ */
+.tabs {
+  display:flex; gap:4px; background:rgba(14,12,26,.8); border:1px solid var(--border);
+  border-radius:20px; padding:5px; margin-bottom:32px; overflow-x:auto;
+  box-shadow:inset 0 2px 8px rgba(0,0,0,.3);
+}
+.tabs::-webkit-scrollbar { display:none; }
+.tab {
+  flex:1; padding:10px 16px; border:none; background:transparent; border-radius:15px;
+  color:var(--dim); cursor:pointer; font-family:var(--font-mono); font-size:10px;
+  letter-spacing:1px; transition:all .3s; white-space:nowrap; text-transform:uppercase;
+  position:relative; overflow:hidden;
+}
+.tab::before { content:''; position:absolute; inset:0; border-radius:15px; background:linear-gradient(135deg,rgba(232,200,122,.15),rgba(184,169,255,.1)); opacity:0; transition:opacity .3s; }
+.tab:hover { color:var(--text); }
+.tab:hover::before { opacity:.5; }
+.tab.active {
+  background:linear-gradient(135deg,rgba(232,200,122,.12),rgba(184,169,255,.08));
+  color:var(--gold); border:1px solid rgba(232,200,122,.2);
+  box-shadow:0 0 20px rgba(232,200,122,.1), inset 0 1px 0 rgba(255,255,255,.05);
+}
+.tab.active::before { opacity:1; }
+.tab-content { display:none; animation:tabIn .4s ease both; }
+.tab-content.active { display:block; }
+@keyframes tabIn { from{opacity:0;transform:translateY(12px);} to{opacity:1;transform:translateY(0);} }
+
+/* ============================================================
+   SECTION TITLES
+   ============================================================ */
+.section-title {
+  font-family:var(--font-head); font-size:22px; font-weight:600; letter-spacing:-.5px;
+  margin-bottom:24px; display:flex; align-items:center; gap:16px;
+  background:linear-gradient(135deg,var(--text),var(--gold));
+  -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text;
+}
+.section-title::after { content:''; flex:1; height:1px; background:linear-gradient(90deg,rgba(232,200,122,.3),transparent); }
+
+/* ============================================================
+   HERO — LIFE RING + STATS
+   ============================================================ */
+.hero-section { display:grid; grid-template-columns:320px 1fr; gap:20px; margin-bottom:28px; }
+
+.life-ring-card {
+  background:linear-gradient(160deg,rgba(14,12,26,.97),rgba(20,16,36,.97));
+  border:1px solid rgba(232,200,122,.1); border-radius:28px;
+  padding:36px 28px; display:flex; flex-direction:column; align-items:center;
+  position:relative; overflow:hidden; grid-row:span 2;
+  box-shadow:0 0 60px rgba(232,200,122,.05), 0 20px 60px rgba(0,0,0,.4);
+  transition:transform .3s, box-shadow .3s;
+}
+.life-ring-card:hover { transform:translateY(-4px); box-shadow:0 0 80px rgba(232,200,122,.1), 0 30px 80px rgba(0,0,0,.5); }
+
+/* Rotating border on ring card */
+.life-ring-card::before {
+  content:''; position:absolute; inset:-1px; border-radius:28px; z-index:-1;
+  background:conic-gradient(from var(--angle,0deg), transparent 60%, rgba(232,200,122,.3) 80%, transparent 100%);
+  animation: rotateBorder 6s linear infinite;
+}
+@property --angle { syntax:'<angle>'; initial-value:0deg; inherits:false; }
+@keyframes rotateBorder { to { --angle:360deg; } }
+
+.life-ring-card::after {
+  content:''; position:absolute; inset:0; border-radius:28px;
+  background:radial-gradient(ellipse 80% 60% at 50% 0%,rgba(232,200,122,.05),transparent);
+  pointer-events:none;
+}
+
+.ring-container { position:relative; width:200px; height:200px; margin-bottom:20px; }
+
+/* Outer glow ring */
+.ring-glow {
+  position:absolute; inset:-16px; border-radius:50%;
+  background:transparent; border:1px solid rgba(232,200,122,.06);
+  animation:ringGlowPulse 3s ease-in-out infinite;
+}
+.ring-glow-2 {
+  position:absolute; inset:-30px; border-radius:50%;
+  background:transparent; border:1px solid rgba(184,169,255,.04);
+  animation:ringGlowPulse 3s 1s ease-in-out infinite;
+}
+@keyframes ringGlowPulse {
+  0%,100%{opacity:.3;transform:scale(1);}
+  50%{opacity:1;transform:scale(1.02);}
+}
+
+.ring-svg { transform:rotate(-90deg); filter:drop-shadow(0 0 8px rgba(232,200,122,.2)); }
+.ring-track { fill:none; stroke:rgba(255,255,255,.04); stroke-width:14; }
+.ring-bg   { fill:none; stroke:rgba(184,169,255,.05); stroke-width:24; }
+.ring-lived {
+  fill:none; stroke-width:14; stroke-linecap:round; stroke:url(#liveGrad);
+  transition:stroke-dashoffset 1.8s cubic-bezier(.4,0,.2,1);
+  filter:drop-shadow(0 0 6px rgba(232,200,122,.5));
+}
+.ring-shimmer {
+  fill:none; stroke-width:2; stroke-linecap:round; stroke:rgba(255,255,255,.3);
+  transition:stroke-dashoffset 1.8s cubic-bezier(.4,0,.2,1);
+}
+.ring-center { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+.ring-pct {
+  font-family:var(--font-head); font-size:42px; font-weight:700; line-height:1;
+  background:linear-gradient(135deg,var(--gold3),var(--gold),#fff);
+  -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text;
+  text-shadow:none;
+  animation:pctPulse 3s ease-in-out infinite;
+}
+@keyframes pctPulse { 0%,100%{filter:none;} 50%{filter:drop-shadow(0 0 8px rgba(232,200,122,.4));} }
+.ring-label { font-size:9px; color:var(--dim); letter-spacing:4px; text-transform:uppercase; margin-top:4px; }
+
+.ring-name {
+  font-family:var(--font-head); font-size:18px; font-weight:600; text-align:center; margin-bottom:6px;
+  background:linear-gradient(135deg,var(--text),var(--gold));
+  -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text;
+}
+.ring-sub { font-size:10px; color:var(--dim); text-align:center; line-height:1.9; }
+.daily-msg { font-size:10px; color:var(--lavender); text-align:center; margin-top:8px; letter-spacing:.3px; min-height:16px; }
+
+/* Stat cards grid */
+.stats-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+
+.stat-card {
+  background:linear-gradient(135deg,rgba(14,12,26,.97),rgba(20,16,36,.95));
+  border:1px solid rgba(255,255,255,.05); border-radius:20px;
+  padding:22px; position:relative; overflow:hidden;
+  transition:transform .3s, box-shadow .3s; cursor:default;
+}
+.stat-card:hover { transform:translateY(-4px) scale(1.01); box-shadow:0 20px 40px rgba(0,0,0,.4), 0 0 30px var(--card-glow,rgba(232,200,122,.06)); }
+.stat-card::before {
+  content:''; position:absolute; top:0; left:0; right:0; height:1px;
+  background:linear-gradient(90deg,transparent,var(--card-accent,var(--gold)),transparent);
+  opacity:.5;
+}
+.stat-card::after {
+  content:''; position:absolute; bottom:0; left:0; right:0; top:0; border-radius:20px;
+  background:radial-gradient(ellipse 80% 60% at 50% 0%,var(--card-glow2,rgba(232,200,122,.03)),transparent);
+  pointer-events:none;
+}
+
+.stat-card.c-gold  { --card-accent:var(--gold);    --card-glow:rgba(232,200,122,.08); --card-glow2:rgba(232,200,122,.04); }
+.stat-card.c-lav   { --card-accent:var(--lavender); --card-glow:rgba(184,169,255,.08); --card-glow2:rgba(184,169,255,.04); }
+.stat-card.c-mint  { --card-accent:var(--mint);     --card-glow:rgba(120,255,214,.08); --card-glow2:rgba(120,255,214,.04); }
+.stat-card.c-rose  { --card-accent:var(--rose);     --card-glow:rgba(255,143,163,.08); --card-glow2:rgba(255,143,163,.04); }
+.stat-card.c-sky   { --card-accent:var(--sky);      --card-glow:rgba(126,184,255,.08); --card-glow2:rgba(126,184,255,.04); }
+.stat-card.c-amber { --card-accent:var(--amber);    --card-glow:rgba(255,179,71,.08);  --card-glow2:rgba(255,179,71,.04); }
+
+.stat-icon { font-size:22px; margin-bottom:10px; display:block; filter:drop-shadow(0 0 8px currentColor); }
+.stat-label { font-size:9px; letter-spacing:3px; text-transform:uppercase; color:var(--dim); margin-bottom:6px; }
+.stat-value { font-family:var(--font-head); font-size:28px; font-weight:700; line-height:1; margin-bottom:3px; }
+.stat-sub { font-size:10px; color:var(--dim); line-height:1.5; }
+.v-gold { color:var(--gold); } .v-lav { color:var(--lavender); } .v-mint { color:var(--mint); }
+.v-rose { color:var(--rose); } .v-sky { color:var(--sky); } .v-amber { color:var(--amber); }
+
+/* ============================================================
+   LIVE COUNTERS — big glowing numbers
+   ============================================================ */
+.counters-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:12px; margin-bottom:32px; }
+.counter-card {
+  background:linear-gradient(135deg,rgba(14,12,26,.97),rgba(20,16,36,.95));
+  border:1px solid rgba(255,255,255,.05); border-radius:18px;
+  padding:20px 14px; text-align:center;
+  transition:transform .3s, box-shadow .3s; position:relative; overflow:hidden;
+}
+.counter-card:hover { transform:translateY(-6px) scale(1.03); box-shadow:0 20px 40px rgba(0,0,0,.4), 0 0 40px rgba(232,200,122,.08); }
+.counter-card::before { content:''; position:absolute; top:0; left:-100%; width:200%; height:1px; background:linear-gradient(90deg,transparent,rgba(232,200,122,.4),transparent); animation:shimmer 3s linear infinite; animation-delay:var(--cd,0s); }
+.counter-num {
+  font-family:var(--font-head); font-size:24px; font-weight:700;
+  background:linear-gradient(135deg,var(--gold3),var(--gold),var(--lavender));
+  -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text;
+  margin-bottom:5px; line-height:1;
+  transition:transform .15s;
+}
+.counter-num.bump { animation:numBump .2s ease; }
+@keyframes numBump { 0%,100%{transform:scale(1);} 50%{transform:scale(1.1);} }
+.counter-unit { font-size:8px; letter-spacing:3px; text-transform:uppercase; color:var(--dim); }
+
+/* ============================================================
+   BIRTHDAY CARD
+   ============================================================ */
+.bday-card {
+  background:linear-gradient(135deg,rgba(255,143,163,.06),rgba(14,12,26,.97));
+  border:1px solid rgba(255,143,163,.15); border-radius:28px;
+  padding:40px; text-align:center; position:relative; overflow:hidden; margin-bottom:28px;
+  transition:transform .3s; box-shadow:0 0 60px rgba(255,143,163,.04);
+}
+.bday-card:hover { transform:translateY(-4px); box-shadow:0 0 80px rgba(255,143,163,.08); }
+.bday-card::before { content:''; position:absolute; top:0; left:-100%; width:200%; height:1px; background:linear-gradient(90deg,transparent,var(--rose),transparent); animation:shimmer 4s linear infinite; }
+
+.bday-icon { font-size:52px; display:block; margin-bottom:16px; animation:bdayBounce 2s ease-in-out infinite; }
+@keyframes bdayBounce { 0%,100%{transform:translateY(0) rotate(-5deg);} 50%{transform:translateY(-12px) rotate(5deg);} }
+
+.bday-title { font-family:var(--font-head); font-size:26px; font-weight:700; color:var(--rose); margin-bottom:6px; }
+.bday-sub { font-size:11px; color:var(--dim); margin-bottom:28px; line-height:1.8; }
+
+.bday-units { display:flex; gap:14px; justify-content:center; flex-wrap:wrap; }
+.bday-unit {
+  background:rgba(255,143,163,.06); border:1px solid rgba(255,143,163,.15);
+  border-radius:18px; padding:20px 22px; min-width:90px;
+  transition:transform .3s; position:relative; overflow:hidden;
+}
+.bday-unit:hover { transform:scale(1.06); }
+.bday-unit::before { content:''; position:absolute; inset:0; background:radial-gradient(ellipse 80% 50% at 50% 0%,rgba(255,143,163,.08),transparent); }
+.bday-num { font-family:var(--font-head); font-size:38px; font-weight:700; color:var(--rose); line-height:1; }
+.bday-lbl { font-size:8px; letter-spacing:3px; text-transform:uppercase; color:var(--dim); margin-top:6px; }
+
+.born-badge {
+  display:inline-flex; align-items:center; gap:10px;
+  background:rgba(232,200,122,.07); border:1px solid rgba(232,200,122,.2);
+  border-radius:100px; padding:10px 24px; font-size:13px; color:var(--gold); margin-top:20px;
+  animation:badgePop .5s ease both;
+}
+
+/* ============================================================
+   FACTS GRID
+   ============================================================ */
+.facts-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:16px; }
+.fact-card {
+  background:linear-gradient(135deg,rgba(14,12,26,.97),rgba(20,16,36,.95));
+  border:1px solid rgba(255,255,255,.05); border-radius:20px;
+  padding:24px; display:flex; gap:16px; align-items:flex-start;
+  transition:transform .3s, box-shadow .3s; position:relative; overflow:hidden;
+}
+.fact-card:hover { transform:translateY(-5px); box-shadow:0 20px 40px rgba(0,0,0,.4), 0 0 30px rgba(232,200,122,.06); }
+.fact-card::before { content:''; position:absolute; top:0; left:-100%; width:200%; height:1px; background:linear-gradient(90deg,transparent,rgba(232,200,122,.3),transparent); animation:shimmer 4s linear infinite; animation-delay:var(--fd,0s); }
+.fact-emoji { font-size:30px; flex-shrink:0; filter:drop-shadow(0 0 12px rgba(255,255,255,.3)); }
+.fact-label { font-size:9px; letter-spacing:2px; text-transform:uppercase; color:var(--dim); margin-bottom:6px; }
+.fact-value { font-size:12px; color:var(--text); line-height:1.7; }
+
+/* ============================================================
+   SLEEP SECTION
+   ============================================================ */
+.sleep-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:14px; margin-bottom:28px; }
+.sleep-card {
+  background:linear-gradient(135deg,rgba(184,169,255,.05),rgba(14,12,26,.97));
+  border:1px solid rgba(184,169,255,.1); border-radius:20px;
+  padding:24px; position:relative; overflow:hidden;
+  transition:transform .3s; box-shadow:0 0 30px rgba(184,169,255,.02);
+}
+.sleep-card:hover { transform:translateY(-4px); box-shadow:0 20px 40px rgba(0,0,0,.4), 0 0 30px rgba(184,169,255,.06); }
+.sleep-card::before { content:''; position:absolute; top:0; left:-100%; width:200%; height:1px; background:linear-gradient(90deg,transparent,var(--lavender),transparent); animation:shimmer 5s linear infinite; animation-delay:var(--sd2,0s); }
+.sleep-icon { font-size:26px; margin-bottom:12px; animation:sleepFloat 3s ease-in-out infinite; animation-delay:var(--sf,0s); }
+@keyframes sleepFloat { 0%,100%{transform:translateY(0);} 50%{transform:translateY(-6px);} }
+.sleep-label { font-size:9px; letter-spacing:3px; text-transform:uppercase; color:var(--dim); margin-bottom:8px; }
+.sleep-value { font-family:var(--font-head); font-size:26px; font-weight:700; color:var(--lavender); line-height:1; margin-bottom:4px; }
+.sleep-sub { font-size:10px; color:var(--dim); line-height:1.6; }
+.sleep-bar-wrap { background:rgba(255,255,255,.05); border-radius:100px; height:4px; margin-top:12px; overflow:hidden; }
+.sleep-bar { height:4px; border-radius:100px; background:linear-gradient(90deg,var(--lavender),var(--sky)); transition:width 1.4s cubic-bezier(.4,0,.2,1); box-shadow:0 0 8px var(--lavender); }
+
+/* ============================================================
+   BUCKET LIST
+   ============================================================ */
+.bucket-add-row { display:flex; gap:10px; margin-bottom:20px; }
+.bucket-input {
+  flex:1; background:rgba(22,20,40,.8); border:1px solid rgba(200,180,255,.1);
+  border-radius:14px; padding:13px 18px; color:var(--text);
+  font-family:var(--font-mono); font-size:13px; outline:none; transition:all .3s;
+}
+.bucket-input:focus { border-color:rgba(120,255,214,.4); box-shadow:0 0 0 3px rgba(120,255,214,.05), 0 0 20px rgba(120,255,214,.06); }
+.bucket-input::placeholder { color:var(--muted); }
+.add-btn {
+  background:linear-gradient(135deg,var(--mint),#38d9a9); border:none; border-radius:14px;
+  color:#041a10; font-family:var(--font-mono); font-size:12px; font-weight:500;
+  padding:13px 22px; cursor:pointer; transition:all .3s; white-space:nowrap;
+  box-shadow:0 4px 20px rgba(120,255,214,.25);
+}
+.add-btn:hover { transform:translateY(-2px); box-shadow:0 8px 30px rgba(120,255,214,.35); }
+
+.bucket-progress {
+  background:rgba(14,12,26,.9); border:1px solid var(--border); border-radius:16px;
+  padding:16px 20px; margin-bottom:18px; display:flex; align-items:center; gap:14px;
+}
+.bprog-wrap { flex:1; background:rgba(255,255,255,.05); border-radius:100px; height:6px; overflow:hidden; }
+.bprog-bar { height:6px; border-radius:100px; background:linear-gradient(90deg,var(--mint),var(--sky)); transition:width .8s cubic-bezier(.4,0,.2,1); box-shadow:0 0 8px var(--mint); }
+.bprog-txt { font-size:11px; color:var(--mint); white-space:nowrap; }
+
+.bucket-list { display:flex; flex-direction:column; gap:8px; }
+.bucket-item {
+  display:flex; align-items:center; gap:14px;
+  background:rgba(14,12,26,.9); border:1px solid var(--border); border-radius:16px;
+  padding:14px 18px; transition:all .3s;
+  animation:slideIn .3s cubic-bezier(.34,1.56,.64,1) both;
+}
+@keyframes slideIn { from{opacity:0;transform:translateX(-20px);} to{opacity:1;transform:translateX(0);} }
+.bucket-item:hover { border-color:rgba(120,255,214,.2); background:rgba(22,20,40,.9); transform:translateX(4px); }
+.bucket-item.done { opacity:.5; }
+.bucket-item.done .bucket-text { text-decoration:line-through; color:var(--dim); }
+.bucket-check {
+  width:24px; height:24px; border-radius:8px; border:1.5px solid rgba(200,180,255,.2);
+  cursor:pointer; display:flex; align-items:center; justify-content:center; flex-shrink:0;
+  transition:all .3s; font-size:13px;
+}
+.bucket-check:hover { border-color:var(--mint); transform:scale(1.1); }
+.bucket-check.checked { background:var(--mint); border-color:var(--mint); color:#041a10; animation:checkPop .3s cubic-bezier(.34,1.56,.64,1); }
+@keyframes checkPop { from{transform:scale(.7);} to{transform:scale(1);} }
+.bucket-text { flex:1; font-size:13px; color:var(--text); }
+.bucket-del { background:none; border:none; color:var(--muted); cursor:pointer; font-size:18px; padding:4px; transition:all .2s; }
+.bucket-del:hover { color:var(--rose); transform:scale(1.2); }
+.bucket-empty { text-align:center; padding:52px; color:var(--dim); font-size:12px; line-height:2.2; }
+.bucket-empty-icon { font-size:40px; display:block; margin-bottom:12px; animation:emptyFloat 3s ease-in-out infinite; }
+@keyframes emptyFloat { 0%,100%{transform:translateY(0);} 50%{transform:translateY(-10px);} }
+
+/* ============================================================
+   PHOTO FILTER
+   ============================================================ */
+.photo-section { display:grid; grid-template-columns:1fr 1fr; gap:24px; }
+.photo-upload {
+  background:rgba(14,12,26,.9); border:2px dashed rgba(232,200,122,.15);
+  border-radius:24px; padding:48px; text-align:center; cursor:pointer;
+  transition:all .3s; position:relative; overflow:hidden;
+}
+.photo-upload:hover { border-color:rgba(232,200,122,.4); background:rgba(232,200,122,.02); transform:scale(1.01); }
+.photo-upload::before { content:''; position:absolute; inset:0; background:radial-gradient(ellipse 60% 60% at 50% 50%,rgba(232,200,122,.04),transparent); opacity:0; transition:opacity .3s; }
+.photo-upload:hover::before { opacity:1; }
+.upload-icon { font-size:44px; margin-bottom:14px; display:block; animation:uploadFloat 3s ease-in-out infinite; }
+@keyframes uploadFloat { 0%,100%{transform:translateY(0);} 50%{transform:translateY(-8px);} }
+.upload-text { font-size:12px; color:var(--dim); line-height:1.9; }
+.photo-result { background:rgba(14,12,26,.9); border:1px solid var(--border); border-radius:24px; padding:24px; display:flex; flex-direction:column; align-items:center; gap:14px; }
+.photo-canvas-wrap { border-radius:16px; overflow:hidden; max-width:260px; width:100%; box-shadow:0 20px 40px rgba(0,0,0,.5); }
+#photo-canvas { width:100%; border-radius:16px; display:block; }
+.filter-label { font-size:10px; color:var(--gold); letter-spacing:3px; text-transform:uppercase; text-align:center; }
+.filter-btns { display:flex; gap:6px; flex-wrap:wrap; justify-content:center; }
+.filter-btn {
+  background:rgba(22,20,40,.8); border:1px solid var(--border); border-radius:10px;
+  color:var(--dim); cursor:pointer; font-family:var(--font-mono); font-size:10px;
+  padding:7px 14px; transition:all .3s; letter-spacing:.5px;
+}
+.filter-btn:hover { color:var(--gold); border-color:rgba(232,200,122,.3); transform:translateY(-2px); }
+.filter-btn.active { color:var(--gold); border-color:rgba(232,200,122,.4); background:rgba(232,200,122,.06); box-shadow:0 0 12px rgba(232,200,122,.1); }
+#photo-input { display:none; }
+
+/* ============================================================
+   SHARE CARD
+   ============================================================ */
+.share-preview {
+  background:linear-gradient(135deg,rgba(14,12,26,.99),rgba(26,21,48,.99));
+  border:1px solid rgba(232,200,122,.1); border-radius:28px;
+  padding:44px; margin-bottom:20px; text-align:center; position:relative; overflow:hidden;
+  box-shadow:0 0 80px rgba(184,169,255,.06);
+}
+.share-preview::before { content:''; position:absolute; top:0; left:-100%; width:200%; height:1px; background:linear-gradient(90deg,transparent,var(--gold),var(--lavender),transparent); animation:shimmer 4s linear infinite; }
+.share-preview::after { content:''; position:absolute; inset:0; background:radial-gradient(ellipse 80% 60% at 50% 0%,rgba(232,200,122,.04),transparent); pointer-events:none; }
+.share-actions { display:flex; gap:12px; flex-wrap:wrap; }
+.share-btn {
+  flex:1; padding:14px; border:none; border-radius:14px; font-family:var(--font-mono);
+  font-size:12px; font-weight:500; cursor:pointer; transition:all .3s; letter-spacing:.5px; min-width:140px; position:relative; overflow:hidden;
+}
+.share-btn::before { content:''; position:absolute; top:-50%; left:-50%; width:200%; height:200%; background:linear-gradient(45deg,transparent 40%,rgba(255,255,255,.2) 50%,transparent 60%); transform:translateX(-100%); transition:transform .5s; }
+.share-btn:hover::before { transform:translateX(100%); }
+.share-btn.primary { background:linear-gradient(135deg,var(--gold),var(--gold2)); color:#0a0808; box-shadow:0 4px 20px rgba(232,200,122,.3); }
+.share-btn.primary:hover { transform:translateY(-2px); box-shadow:0 8px 30px rgba(232,200,122,.4); }
+.share-btn.secondary { background:rgba(22,20,40,.9); border:1px solid var(--border); color:var(--dim); }
+.share-btn.secondary:hover { color:var(--text); transform:translateY(-2px); }
+
+/* ============================================================
+   WEEKS GRID
+   ============================================================ */
+.weeks-grid { display:grid; grid-template-columns:repeat(52,1fr); gap:2px; }
+.week-dot { aspect-ratio:1; border-radius:2px; transition:transform .15s, box-shadow .15s; }
+.week-dot:hover { transform:scale(1.8); z-index:1; box-shadow:0 0 8px currentColor; }
+.week-dot.lived { background:var(--gold); opacity:.8; }
+.week-dot.lived:hover { opacity:1; }
+.week-dot.current { background:var(--rose); box-shadow:0 0 8px var(--rose); animation:currentPulse 1.5s ease-in-out infinite; }
+@keyframes currentPulse { 0%,100%{opacity:1;box-shadow:0 0 8px var(--rose);} 50%{opacity:.5;box-shadow:0 0 16px var(--rose);} }
+.week-dot.future { background:rgba(255,255,255,.04); }
+.weeks-legend { display:flex; gap:20px; margin-top:14px; flex-wrap:wrap; }
+.legend-item { display:flex; align-items:center; gap:8px; font-size:10px; color:var(--dim); }
+.legend-dot { width:10px; height:10px; border-radius:2px; }
+
+/* ============================================================
+   MILESTONES
+   ============================================================ */
+.milestones-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:14px; }
+.milestone-card {
+  background:rgba(14,12,26,.97); border:1px solid rgba(255,255,255,.05); border-radius:18px;
+  padding:20px; display:flex; gap:14px; align-items:flex-start;
+  transition:transform .3s, box-shadow .3s;
+}
+.milestone-card:hover { transform:translateY(-4px); box-shadow:0 16px 40px rgba(0,0,0,.4), 0 0 20px rgba(232,200,122,.04); }
+.milestone-icon { font-size:24px; flex-shrink:0; animation:iconFloat 4s ease-in-out infinite; animation-delay:var(--mf,0s); }
+@keyframes iconFloat { 0%,100%{transform:translateY(0) rotate(0deg);} 50%{transform:translateY(-4px) rotate(5deg);} }
+.milestone-title { font-size:12px; font-weight:500; color:var(--text); margin-bottom:4px; }
+.milestone-value { font-size:10px; color:var(--dim); line-height:1.6; }
+.milestone-badge { display:inline-block; padding:3px 10px; border-radius:100px; font-size:9px; letter-spacing:1px; text-transform:uppercase; margin-top:6px; }
+.b-done { background:rgba(232,200,122,.1); color:var(--gold); border:1px solid rgba(232,200,122,.25); }
+.b-soon { background:rgba(255,143,163,.1); color:var(--rose); border:1px solid rgba(255,143,163,.25); animation:soonPulse 2s ease-in-out infinite; }
+@keyframes soonPulse { 0%,100%{box-shadow:0 0 0 0 rgba(255,143,163,0);} 50%{box-shadow:0 0 0 4px rgba(255,143,163,.1);} }
+.b-future { background:rgba(255,255,255,.03); color:var(--dim); border:1px solid rgba(255,255,255,.06); }
+
+/* ============================================================
+   QUOTE
+   ============================================================ */
+.quote-section {
+  background:linear-gradient(135deg,rgba(14,12,26,.97),rgba(22,18,40,.97));
+  border:1px solid rgba(255,255,255,.05); border-radius:24px;
+  padding:36px; margin-bottom:32px; text-align:center; position:relative; overflow:hidden;
+}
+.quote-section::before { content:'\201C'; position:absolute; top:-20px; left:20px; font-family:var(--font-head); font-size:140px; background:linear-gradient(135deg,var(--gold),transparent); -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text; opacity:.15; line-height:1; pointer-events:none; }
+.quote-text { font-family:var(--font-head); font-style:italic; font-size:clamp(15px,2.5vw,20px); line-height:1.8; color:var(--text); margin-bottom:14px; max-width:600px; margin-left:auto; margin-right:auto; transition:opacity .8s; }
+.quote-author { font-size:11px; color:var(--gold); letter-spacing:3px; text-transform:uppercase; transition:opacity .8s; }
+
+/* ============================================================
+   MUSIC BAR
+   ============================================================ */
+.music-bar {
+  position:fixed; bottom:0; left:0; right:0; z-index:50;
+  background:rgba(4,3,10,.92); backdrop-filter:blur(20px);
+  border-top:1px solid rgba(232,200,122,.1); padding:10px 24px;
+  display:none; align-items:center; gap:16px;
+  box-shadow:0 -20px 40px rgba(0,0,0,.3);
+  transform:translateY(100%); transition:transform .4s cubic-bezier(.34,1.56,.64,1);
+}
+.music-bar.show { display:flex; transform:translateY(0); }
+.vis-wrap { display:flex; gap:3px; align-items:flex-end; height:22px; }
+.vis-bar { width:3px; border-radius:2px; background:linear-gradient(0deg,var(--gold),var(--lavender)); animation:visAnim var(--vd) ease-in-out infinite; animation-delay:var(--vdelay); }
+@keyframes visAnim { 0%,100%{height:4px;opacity:.4;} 50%{height:var(--vh);opacity:1;} }
+.music-title { font-size:11px; color:var(--dim); flex:1; letter-spacing:.5px; }
+.music-select { background:rgba(22,20,40,.9); border:1px solid var(--border); border-radius:8px; color:var(--text); font-family:var(--font-mono); font-size:11px; padding:6px 10px; outline:none; cursor:pointer; }
+.music-stop { background:none; border:none; color:var(--dim); cursor:pointer; font-size:20px; padding:4px; transition:all .2s; }
+.music-stop:hover { color:var(--rose); transform:scale(1.2); }
+
+/* ============================================================
+   ANIMATIONS & UTILITIES
+   ============================================================ */
+@keyframes fadeUp  { from{opacity:0;transform:translateY(30px);} to{opacity:1;transform:translateY(0);} }
+@keyframes fadeIn  { from{opacity:0;} to{opacity:1;} }
+@keyframes scaleIn { from{opacity:0;transform:scale(.8);} to{opacity:1;transform:scale(1);} }
+
+/* Scroll reveal */
+.reveal { opacity:0; transform:translateY(24px); transition:opacity .6s ease, transform .6s ease; }
+.reveal.visible { opacity:1; transform:translateY(0); }
+
+/* ============================================================
+   RESPONSIVE
+   ============================================================ */
+@media(max-width:800px){
+  .hero-section { grid-template-columns:1fr; }
+  .stats-grid { grid-template-columns:repeat(2,1fr); }
+  .weeks-grid { grid-template-columns:repeat(26,1fr); }
+  .dash-header { padding:12px 16px; }
+  .dash-body { padding:18px 16px; }
+  .photo-section { grid-template-columns:1fr; }
+  .form-card { padding:32px 24px; }
+}
+@media(max-width:480px){
+  .weeks-grid { grid-template-columns:repeat(13,1fr); }
+  .counters-grid { grid-template-columns:repeat(2,1fr); }
+  .bday-units { gap:8px; }
+  .bday-unit { min-width:70px; padding:14px; }
+}
+</style>
+</head>
+<body>
+
+<!-- CURSOR -->
+<div class="cursor" id="cursor"></div>
+<div class="cursor-ring" id="cursor-ring"></div>
+
+<!-- BACKGROUND -->
+<div class="aurora aurora-1"></div>
+<div class="aurora aurora-2"></div>
+<div class="aurora aurora-3"></div>
+<div class="aurora aurora-4"></div>
+<div class="grain"></div>
+<div class="scanlines"></div>
+<canvas id="bg-canvas"></canvas>
+
+<input type="file" id="photo-input" accept="image/*" onchange="handlePhotoUpload(event)">
+
+<!-- ============================================================
+     INTRO
+     ============================================================ -->
+<div id="intro" class="screen active">
+  <div class="intro-badge">⧖ &nbsp; Your time is finite &nbsp; ⧖</div>
+  <h1 class="intro-title">Tempus</h1>
+  <p class="intro-tagline">A beautiful, honest look at your life in time</p>
+
+  <div class="form-wrap">
+    <div class="form-card">
+      <h2>Begin your journey</h2>
+      <p class="form-sub">Everything stays on your device — nothing sent anywhere, ever.</p>
+      <div class="field">
+        <label>Your Name</label>
+        <input type="text" id="inp-name" placeholder="e.g. Aryan, Sofia, Zara..." maxlength="30">
+      </div>
+      <div class="field">
+        <label>Date of Birth</label>
+        <input type="date" id="inp-dob">
+      </div>
+      <div class="field">
+        <label>Expected Lifespan</label>
+        <div class="life-row">
+          <span style="font-size:11px;color:var(--dim);white-space:nowrap">Life expectancy</span>
+          <input type="range" class="life-slider" id="life-slider" min="50" max="120" value="80"
+            oninput="document.getElementById('life-val').textContent=this.value">
+          <span class="life-val" id="life-val">80</span>
+          <span style="font-size:11px;color:var(--dim)">yrs</span>
+        </div>
+      </div>
+      <button class="begin-btn" onclick="begin()">✦ &nbsp; Reveal My Life &nbsp; ✦</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     DASHBOARD
+     ============================================================ -->
+<div id="dashboard" class="screen">
+  <div class="dash-header">
+    <div class="dash-logo">Tempus</div>
+    <div class="greeting" id="greeting">Hello</div>
+    <div class="header-right">
+      <button class="h-btn" id="music-btn" onclick="toggleMusic()">🎵 Ambient</button>
+      <button class="h-btn" onclick="reset()">↩ Reset</button>
+    </div>
+  </div>
+
+  <div class="dash-body">
+    <!-- TABS -->
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('overview',this)">⧖ Overview</button>
+      <button class="tab" onclick="switchTab('birthday',this)">🎂 Birthday</button>
+      <button class="tab" onclick="switchTab('birthyear',this)">🌍 Birth Year</button>
+      <button class="tab" onclick="switchTab('sleep',this)">🌙 Sleep</button>
+      <button class="tab" onclick="switchTab('bucket',this)">🏆 Goals</button>
+      <button class="tab" onclick="switchTab('photo',this)">📸 Age Filter</button>
+      <button class="tab" onclick="switchTab('share',this)">📤 Share</button>
+    </div>
+
+    <!-- OVERVIEW -->
+    <div class="tab-content active" id="tab-overview">
+      <div class="hero-section">
+        <!-- Ring Card -->
+        <div class="life-ring-card">
+          <div class="ring-container">
+            <div class="ring-glow"></div>
+            <div class="ring-glow-2"></div>
+            <svg class="ring-svg" width="200" height="200" viewBox="0 0 200 200">
+              <defs>
+                <linearGradient id="liveGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" style="stop-color:#fff0c0"/>
+                  <stop offset="50%" style="stop-color:#e8c87a"/>
+                  <stop offset="100%" style="stop-color:#f5a623"/>
+                </linearGradient>
+                <filter id="glow-filter">
+                  <feGaussianBlur stdDeviation="3" result="blur"/>
+                  <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+                </filter>
+              </defs>
+              <circle class="ring-bg"    cx="100" cy="100" r="90"/>
+              <circle class="ring-track" cx="100" cy="100" r="82"/>
+              <circle class="ring-lived" id="ring-lived" cx="100" cy="100" r="82"/>
+              <circle class="ring-shimmer" id="ring-shimmer" cx="100" cy="100" r="82" style="stroke:rgba(255,255,255,.15)"/>
+            </svg>
+            <div class="ring-center">
+              <div class="ring-pct" id="ring-pct">0%</div>
+              <div class="ring-label">life lived</div>
+            </div>
+          </div>
+          <div class="ring-name" id="ring-name">Your Life</div>
+          <div class="ring-sub" id="ring-sub">Loading...</div>
+          <div class="daily-msg" id="daily-msg"></div>
+        </div>
+
+        <!-- Stats -->
+        <div class="stats-grid">
+          <div class="stat-card c-gold reveal">
+            <span class="stat-icon">☀️</span>
+            <div class="stat-label">Days Lived</div>
+            <div class="stat-value v-gold" id="stat-days">—</div>
+            <div class="stat-sub">days since birth</div>
+          </div>
+          <div class="stat-card c-lav reveal">
+            <span class="stat-icon">💓</span>
+            <div class="stat-label">Heartbeats</div>
+            <div class="stat-value v-lav" id="stat-hearts">—</div>
+            <div class="stat-sub">at ~70 bpm</div>
+          </div>
+          <div class="stat-card c-mint reveal">
+            <span class="stat-icon">🌅</span>
+            <div class="stat-label">Days Remaining</div>
+            <div class="stat-value v-mint" id="stat-rem">—</div>
+            <div class="stat-sub">approx. days left</div>
+          </div>
+          <div class="stat-card c-rose reveal">
+            <span class="stat-icon">🌙</span>
+            <div class="stat-label">Nights Slept</div>
+            <div class="stat-value v-rose" id="stat-nights">—</div>
+            <div class="stat-sub">~8hrs/night</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-title reveal">Live Counters</div>
+      <div class="counters-grid">
+        <div class="counter-card reveal" style="--cd:0s"><div class="counter-num" id="c-years">—</div><div class="counter-unit">Years</div></div>
+        <div class="counter-card reveal" style="--cd:.1s"><div class="counter-num" id="c-months">—</div><div class="counter-unit">Months</div></div>
+        <div class="counter-card reveal" style="--cd:.2s"><div class="counter-num" id="c-weeks">—</div><div class="counter-unit">Weeks</div></div>
+        <div class="counter-card reveal" style="--cd:.3s"><div class="counter-num" id="c-days">—</div><div class="counter-unit">Days</div></div>
+        <div class="counter-card reveal" style="--cd:.4s"><div class="counter-num" id="c-hours">—</div><div class="counter-unit">Hours</div></div>
+        <div class="counter-card reveal" style="--cd:.5s"><div class="counter-num" id="c-minutes">—</div><div class="counter-unit">Minutes</div></div>
+        <div class="counter-card reveal" style="--cd:.6s"><div class="counter-num" id="c-seconds">—</div><div class="counter-unit">Seconds</div></div>
+        <div class="counter-card reveal" style="--cd:.7s"><div class="counter-num" id="c-bdays">—</div><div class="counter-unit">Birthdays</div></div>
+      </div>
+
+      <div class="quote-section reveal">
+        <div class="quote-text" id="quote-text">"The two most important days in your life are the day you were born and the day you find out why."</div>
+        <div class="quote-author" id="quote-author">— Mark Twain</div>
+      </div>
+
+      <div class="section-title reveal">Your Life in Weeks</div>
+      <p class="reveal" style="font-size:11px;color:var(--dim);margin-bottom:16px;line-height:1.9">Each dot = one week. <span style="color:var(--gold)">Gold</span> = lived. <span style="color:var(--rose)">Pink</span> = this week. Dim = future.</p>
+      <div class="weeks-grid reveal" id="weeks-grid"></div>
+      <div class="weeks-legend reveal">
+        <div class="legend-item"><div class="legend-dot" style="background:var(--gold)"></div>Lived</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--rose);box-shadow:0 0 6px var(--rose)"></div>This week</div>
+        <div class="legend-item"><div class="legend-dot" style="background:rgba(255,255,255,.04)"></div>Future</div>
+      </div>
+      <br>
+      <div class="section-title reveal">Milestones</div>
+      <div class="milestones-grid reveal" id="milestones-grid"></div>
+    </div>
+
+    <!-- BIRTHDAY -->
+    <div class="tab-content" id="tab-birthday">
+      <div class="bday-card reveal">
+        <span class="bday-icon">🎂</span>
+        <div class="bday-title" id="bday-title">Next Birthday</div>
+        <div class="bday-sub" id="bday-sub">Loading...</div>
+        <div class="bday-units">
+          <div class="bday-unit"><div class="bday-num" id="bday-d">—</div><div class="bday-lbl">Days</div></div>
+          <div class="bday-unit"><div class="bday-num" id="bday-h">—</div><div class="bday-lbl">Hours</div></div>
+          <div class="bday-unit"><div class="bday-num" id="bday-m">—</div><div class="bday-lbl">Mins</div></div>
+          <div class="bday-unit"><div class="bday-num" id="bday-s">—</div><div class="bday-lbl">Secs</div></div>
+        </div>
+        <div class="born-badge" id="born-badge">📅 You were born on a —</div>
+      </div>
+      <div class="section-title reveal">Birthday Stats</div>
+      <div class="counters-grid reveal">
+        <div class="counter-card"><div class="counter-num" id="bd-age">—</div><div class="counter-unit">Current Age</div></div>
+        <div class="counter-card"><div class="counter-num" id="bd-next">—</div><div class="counter-unit">Next Birthday</div></div>
+        <div class="counter-card"><div class="counter-num" id="bd-had">—</div><div class="counter-unit">Birthdays Had</div></div>
+        <div class="counter-card"><div class="counter-num" id="bd-left">—</div><div class="counter-unit">Birthdays Left</div></div>
+      </div>
+    </div>
+
+    <!-- BIRTH YEAR -->
+    <div class="tab-content" id="tab-birthyear">
+      <div class="section-title reveal">Fun Facts About <span id="birth-year-lbl" style="color:var(--gold);margin-left:8px">Your Birth Year</span></div>
+      <div class="facts-grid reveal" id="facts-grid"></div>
+    </div>
+
+    <!-- SLEEP -->
+    <div class="tab-content" id="tab-sleep">
+      <div class="section-title reveal">Your Sleep Life 🌙</div>
+      <div class="sleep-grid reveal" id="sleep-grid"></div>
+      <div class="quote-section reveal">
+        <div class="quote-text" style="font-size:15px">"A good laugh and a long sleep are the best cures in the doctor's book."</div>
+        <div class="quote-author">— Irish Proverb</div>
+      </div>
+    </div>
+
+    <!-- BUCKET -->
+    <div class="tab-content" id="tab-bucket">
+      <div class="section-title reveal">Life Goals & Bucket List 🏆</div>
+      <div class="bucket-progress reveal">
+        <span style="font-size:11px;color:var(--dim);white-space:nowrap">Progress</span>
+        <div class="bprog-wrap"><div class="bprog-bar" id="bprog-bar" style="width:0%"></div></div>
+        <span class="bprog-txt" id="bprog-txt">0 / 0</span>
+      </div>
+      <div class="bucket-add-row reveal">
+        <input type="text" class="bucket-input" id="bucket-inp" placeholder="Add a life goal..." maxlength="100" onkeydown="if(event.key==='Enter')addBucket()">
+        <button class="add-btn" onclick="addBucket()">+ Add Goal</button>
+      </div>
+      <div class="bucket-list" id="bucket-list">
+        <div class="bucket-empty" id="bucket-empty"><span class="bucket-empty-icon">✨</span>No goals yet.<br>What do you want to do before your time is up?</div>
+      </div>
+    </div>
+
+    <!-- PHOTO -->
+    <div class="tab-content" id="tab-photo">
+      <div class="section-title reveal">Age Photo Filters 📸</div>
+      <p class="reveal" style="font-size:11px;color:var(--dim);margin-bottom:24px;line-height:1.9">Upload a photo and apply age-themed filters based on your life stage.</p>
+      <div class="photo-section reveal">
+        <div class="photo-upload" onclick="document.getElementById('photo-input').click()">
+          <span class="upload-icon">📷</span>
+          <div class="upload-text">Click to upload a photo<br><span style="color:var(--muted);font-size:10px">PNG or JPG</span></div>
+        </div>
+        <div class="photo-result" id="photo-result" style="display:none">
+          <div class="photo-canvas-wrap"><canvas id="photo-canvas"></canvas></div>
+          <div class="filter-label" id="filter-label">Original</div>
+          <div class="filter-btns" id="filter-btns"></div>
+          <button class="add-btn" style="font-size:11px;padding:10px 20px" onclick="downloadPhoto()">⬇ Download</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- SHARE -->
+    <div class="tab-content" id="tab-share">
+      <div class="section-title reveal">Share Your Stats 📤</div>
+      <div class="share-preview reveal" id="share-preview">
+        <div style="font-size:10px;letter-spacing:5px;text-transform:uppercase;color:var(--gold);margin-bottom:20px">⧖ Tempus</div>
+        <div style="font-family:var(--font-head);font-size:40px;font-weight:700;background:linear-gradient(135deg,var(--gold3),var(--gold),var(--lavender));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;" id="share-pct">0%</div>
+        <div style="font-size:12px;color:var(--dim);margin:8px 0 24px" id="share-line">of your life lived</div>
+        <div style="display:flex;gap:32px;justify-content:center;flex-wrap:wrap">
+          <div style="text-align:center"><div style="font-family:var(--font-head);font-size:24px;font-weight:700;color:var(--gold)" id="share-age">—</div><div style="font-size:9px;letter-spacing:2px;color:var(--dim);text-transform:uppercase">Years Old</div></div>
+          <div style="text-align:center"><div style="font-family:var(--font-head);font-size:24px;font-weight:700;color:var(--lavender)" id="share-days">—</div><div style="font-size:9px;letter-spacing:2px;color:var(--dim);text-transform:uppercase">Days Lived</div></div>
+          <div style="text-align:center"><div style="font-family:var(--font-head);font-size:24px;font-weight:700;color:var(--mint)" id="share-rem">—</div><div style="font-size:9px;letter-spacing:2px;color:var(--dim);text-transform:uppercase">Days Left</div></div>
+        </div>
+        <div style="font-size:10px;color:var(--muted);margin-top:24px;letter-spacing:2px">tempus.life</div>
+      </div>
+      <div class="share-actions reveal">
+        <button class="share-btn primary" onclick="downloadShareCard()">⬇ Download as Image</button>
+        <button class="share-btn secondary" onclick="copyShare()">📋 Copy Stats</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MUSIC BAR -->
+<div class="music-bar" id="music-bar">
+  <div class="vis-wrap" id="vis-wrap"></div>
+  <div class="music-title" id="music-title">🎵 Rain</div>
+  <select class="music-select" id="music-sel" onchange="changeTrack()">
+    <option value="rain">🌧 Rain</option>
+    <option value="ocean">🌊 Ocean</option>
+    <option value="forest">🌲 Forest</option>
+    <option value="space">🌌 Space Hum</option>
+    <option value="fire">🔥 Fireplace</option>
+  </select>
+  <button class="music-stop" onclick="stopMusic()">⏹</button>
+</div>
+
+<script>
+'use strict';
+/* ============================================================
+   CUSTOM CURSOR
+   ============================================================ */
+const cursor=document.getElementById('cursor'),ring=document.getElementById('cursor-ring');
+let mx=0,my=0,rx=0,ry=0;
+document.addEventListener('mousemove',e=>{mx=e.clientX;my=e.clientY;cursor.style.left=mx+'px';cursor.style.top=my+'px';});
+(function animRing(){rx+=(mx-rx)*.12;ry+=(my-ry)*.12;ring.style.left=rx+'px';ring.style.top=ry+'px';requestAnimationFrame(animRing);})();
+document.querySelectorAll('button,a,input,select,textarea,.action-card,.stat-card,.counter-card,.week-dot,.fact-card,.milestone-card').forEach(el=>{
+  el.addEventListener('mouseenter',()=>{cursor.classList.add('hovering');ring.classList.add('hovering');});
+  el.addEventListener('mouseleave',()=>{cursor.classList.remove('hovering');ring.classList.remove('hovering');});
+});
+
+/* ============================================================
+   PARTICLE SYSTEM (canvas)
+   ============================================================ */
+const bgCanvas=document.getElementById('bg-canvas');
+const bctx=bgCanvas.getContext('2d');
+let particles=[];
+function resizeCanvas(){bgCanvas.width=window.innerWidth;bgCanvas.height=window.innerHeight;}
+resizeCanvas();window.addEventListener('resize',resizeCanvas);
+function spawnParticle(){
+  return {x:Math.random()*bgCanvas.width,y:Math.random()*bgCanvas.height,vx:(Math.random()-.5)*.3,vy:(Math.random()-.5)*.3,size:Math.random()*2+.5,alpha:Math.random()*.4+.1,color:`hsl(${Math.random()>0.5?45:270},80%,70%)`};
+}
+for(let i=0;i<80;i++)particles.push(spawnParticle());
+function drawParticles(){
+  bctx.clearRect(0,0,bgCanvas.width,bgCanvas.height);
+  particles.forEach(p=>{
+    p.x+=p.vx;p.y+=p.vy;
+    if(p.x<0||p.x>bgCanvas.width||p.y<0||p.y>bgCanvas.height){Object.assign(p,spawnParticle());}
+    bctx.beginPath();bctx.arc(p.x,p.y,p.size,0,Math.PI*2);
+    bctx.fillStyle=p.color;bctx.globalAlpha=p.alpha;bctx.fill();
+  });
+  bctx.globalAlpha=1;requestAnimationFrame(drawParticles);
+}
+drawParticles();
+
+/* ============================================================
+   SCROLL REVEAL
+   ============================================================ */
+const revealObs=new IntersectionObserver(entries=>{
+  entries.forEach(e=>{if(e.isIntersecting){e.target.classList.add('visible');revealObs.unobserve(e.target);}});
+},{threshold:.1});
+function observeReveals(){document.querySelectorAll('.reveal').forEach(el=>revealObs.observe(el));}
+
+/* ============================================================
+   DATA
+   ============================================================ */
+const QUOTES=[
+  {text:"The two most important days in your life are the day you were born and the day you find out why.",author:"Mark Twain"},
+  {text:"Life is what happens when you're busy making other plans.",author:"John Lennon"},
+  {text:"In the end, it's not the years in your life that count. It's the life in your years.",author:"Abraham Lincoln"},
+  {text:"The purpose of life is to live it, to taste experience to the utmost.",author:"Eleanor Roosevelt"},
+  {text:"Time is the most valuable thing a man can spend.",author:"Theophrastus"},
+  {text:"It is not that we have a short time to live, but that we waste a lot of it.",author:"Seneca"},
+  {text:"You only live once, but if you do it right, once is enough.",author:"Mae West"},
+  {text:"The trouble is, you think you have time.",author:"Jack Kornfield"},
+  {text:"Lost time is never found again.",author:"Benjamin Franklin"},
+  {text:"Time flies over us, but leaves its shadow behind.",author:"Nathaniel Hawthorne"},
+];
+const MILESTONES=[
+  {icon:'🚶',title:'First Steps',age:1,desc:'Learning to walk'},
+  {icon:'📚',title:'School Begins',age:5,desc:'First day of school'},
+  {icon:'🎓',title:'Graduation',age:18,desc:'End of school years'},
+  {icon:'🌍',title:'Quarter Century',age:25,desc:'25 years on Earth'},
+  {icon:'🧠',title:'Brain Peak',age:27,desc:'Cognitive peak'},
+  {icon:'🎂',title:'Thirty',age:30,desc:'The big 3-0'},
+  {icon:'⭐',title:'Forty',age:40,desc:'Life truly begins'},
+  {icon:'🏅',title:'Half Century',age:50,desc:'50 remarkable years'},
+  {icon:'🌟',title:'Sixty',age:60,desc:'Wisdom & grace'},
+  {icon:'💎',title:'Diamond Years',age:75,desc:'75 years of living'},
+  {icon:'🕊️',title:'Century',age:100,desc:'100 years on Earth'},
+];
+
+function getBirthYearFacts(year){
+  const facts=[];
+  const pop=(4+(year-1975)*0.077).toFixed(1);
+  facts.push({emoji:'🌍',label:'World Population',value:`~${pop} billion people on Earth in ${year}`});
+  if(year<1991)facts.push({emoji:'🖥️',label:'The Internet',value:`You were born before the World Wide Web (invented 1991). A true pre-internet soul!`});
+  else if(year<2007)facts.push({emoji:'🌐',label:'Digital Era',value:`The internet existed but smartphones didn't yet. You grew up in the dial-up era!`});
+  else facts.push({emoji:'📱',label:'Digital Native',value:`Born into a world with smartphones. A true digital native from day one!`});
+  if(year<1969)facts.push({emoji:'🚀',label:'Space Age',value:`You were born before humans walked on the Moon (July 1969). You witnessed history!`});
+  else facts.push({emoji:'🔭',label:'Space',value:`The Hubble Space Telescope and ISS have been part of your lifetime.`});
+  const lifeExp=Math.min(85,60+(year-1950)*0.18);
+  facts.push({emoji:'⏳',label:'Life Expectancy at Birth',value:`In ${year}, average global life expectancy was ~${Math.round(lifeExp)} years.`});
+  const decade=Math.floor(year/10)*10;
+  const vibes={1950:'🕺 Rock & Roll rising. Elvis, diners, poodle skirts.',1960:'☮️ The swinging sixties — Beatles, hippies, moon race.',1970:'🪩 Disco fever! ABBA, Star Wars, platform shoes.',1980:'📼 Neon decade — MTV, Walkman, video games.',1990:'💿 Nirvana, Friends, Internet, boy bands, Y2K.',2000:'📀 iPod, Facebook, Harry Potter, reality TV.',2010:'📲 Smartphones took over. Instagram, Minecraft, streaming.',2020:'🤖 AI era — the world changed forever.'};
+  facts.push({emoji:'🎭',label:`The ${decade}s Vibe`,value:vibes[decade]||`Born in ${year} — a unique chapter in history.`});
+  const tech={1984:'Apple Macintosh launched — the PC revolution!',1991:'World Wide Web invented by Tim Berners-Lee.',1995:'Windows 95, Amazon, eBay all launched!',1998:'Google was founded in a garage.',2001:'iPod launched. Wikipedia founded.',2004:'Facebook launched from a Harvard dorm.',2007:'First iPhone unveiled by Steve Jobs.',2010:'Instagram and iPad launched.',2022:'ChatGPT launched. AI became mainstream.',2023:'The year AI changed everything.'};
+  if(tech[year])facts.push({emoji:'💡',label:'Tech Milestone in '+year,value:tech[year]});
+  return facts.slice(0,6);
+}
+
+/* ============================================================
+   STATE
+   ============================================================ */
+let userData=null,ticker=null,quoteTicker=null;
+let bucketItems=[],audioCtx=null,musicNodes=null,musicPlaying=false,uploadedImage=null;
+
+/* ============================================================
+   TABS
+   ============================================================ */
+function switchTab(name,btn){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(t=>t.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('tab-'+name).classList.add('active');
+  setTimeout(observeReveals,50);
+}
+
+/* ============================================================
+   BEGIN
+   ============================================================ */
+function begin(){
+  const name=document.getElementById('inp-name').value.trim();
+  const dob=document.getElementById('inp-dob').value;
+  const life=parseInt(document.getElementById('life-slider').value);
+  if(!name){alert('Please enter your name.');return;}
+  if(!dob){alert('Please enter your date of birth.');return;}
+  const dobDate=new Date(dob);
+  if(isNaN(dobDate)||dobDate>new Date()){alert('Please enter a valid date of birth.');return;}
+  userData={name,dob:dobDate,lifeExpectancy:life};
+  localStorage.setItem('tempus_user',JSON.stringify({name,dob,lifeExpectancy:life}));
+  loadBucket();launch();
+}
+
+function launch(){
+  document.getElementById('greeting').textContent=`Hello, ${userData.name} ✦`;
+  setRandomQuote();renderWeeksGrid();renderMilestones();
+  renderBirthYearFacts();renderSleepStats();renderPhotoFilters();updateShareCard();
+  updateCounters();updateBirthday();renderBucket();
+  document.getElementById('intro').classList.remove('active');
+  document.getElementById('dashboard').classList.add('active');
+  setTimeout(observeReveals,100);
+  clearInterval(ticker);ticker=setInterval(()=>{updateCounters();updateBirthday();updateShareCard();},1000);
+  clearInterval(quoteTicker);quoteTicker=setInterval(setRandomQuote,15000);
+}
+
+function reset(){clearInterval(ticker);clearInterval(quoteTicker);stopMusic();localStorage.removeItem('tempus_user');userData=null;document.getElementById('dashboard').classList.remove('active');document.getElementById('intro').classList.add('active');}
+
+/* ============================================================
+   COUNTERS
+   ============================================================ */
+let prevSec=-1;
+function updateCounters(){
+  if(!userData)return;
+  const now=new Date(),born=userData.dob,life=userData.lifeExpectancy;
+  const diffMs=now-born,totalMs=life*365.25*24*3600*1000;
+  const pct=Math.min(100,(diffMs/totalMs)*100);
+  const ts=Math.floor(diffMs/1000),tm=Math.floor(ts/60),th=Math.floor(tm/60),td=Math.floor(th/24);
+  const tw=Math.floor(td/7),tmo=Math.floor(td/30.44);
+  const ty=now.getFullYear()-born.getFullYear()-(now<new Date(now.getFullYear(),born.getMonth(),born.getDate())?1:0);
+  const endDate=new Date(born.getTime()+totalMs),remMs=Math.max(0,endDate-now);
+  const remDays=Math.floor(remMs/(1000*3600*24));
+  const hb=Math.floor(tm*70);
+  // Ring
+  const circ=2*Math.PI*82;
+  const lo=circ-(pct/100)*circ;
+  const rl=document.getElementById('ring-lived');
+  if(rl){rl.style.strokeDasharray=circ;rl.style.strokeDashoffset=lo;}
+  const rs=document.getElementById('ring-shimmer');
+  if(rs){rs.style.strokeDasharray=circ;rs.style.strokeDashoffset=lo;}
+  setTxt('ring-pct',pct.toFixed(1)+'%');
+  setTxt('ring-name',userData.name+"'s Life");
+  setTxt('ring-sub',`${ty} years old · Born ${userData.dob.toLocaleDateString('en',{year:'numeric',month:'long',day:'numeric'})}`);
+  setTxt('stat-days',fmt(td));setTxt('stat-hearts',fmtBig(hb));
+  setTxt('stat-rem',fmt(remDays));setTxt('stat-nights',fmt(Math.floor(td*.33)));
+  const msgs=[`You have lived ${pct.toFixed(2)}% of your expected life.`,`${fmt(remDays)} days of adventure still ahead.`,`~${fmtBig(hb)} heartbeats for you so far.`,`${fmt(tw)} weeks of memories made.`];
+  setTxt('daily-msg',msgs[Math.floor(Date.now()/5000)%msgs.length]);
+  // Counters — bump seconds
+  setCounter('c-years',fmt(ty));setCounter('c-months',fmt(tmo));setCounter('c-weeks',fmt(tw));
+  setCounter('c-days',fmt(td));setCounter('c-hours',fmt(th));setCounter('c-minutes',fmt(tm));
+  const curSec=ts%60;
+  if(curSec!==prevSec){
+    const el=document.getElementById('c-seconds');if(el){el.textContent=fmt(ts);el.classList.remove('bump');void el.offsetWidth;el.classList.add('bump');}
+    prevSec=curSec;
+  }
+  setCounter('c-bdays',fmt(ty));
+}
+
+function setTxt(id,v){const el=document.getElementById(id);if(el)el.textContent=v;}
+function setCounter(id,v){const el=document.getElementById(id);if(el&&el.textContent!==v)el.textContent=v;}
+
+/* ============================================================
+   BIRTHDAY
+   ============================================================ */
+function updateBirthday(){
+  if(!userData)return;
+  const now=new Date(),born=userData.dob,life=userData.lifeExpectancy;
+  const days=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  setTxt('born-badge',`📅 You were born on a ${days[born.getDay()]}`);
+  let nextBday=new Date(now.getFullYear(),born.getMonth(),born.getDate());
+  if(nextBday<=now)nextBday=new Date(now.getFullYear()+1,born.getMonth(),born.getDate());
+  const diff=nextBday-now;
+  const d=Math.floor(diff/(1000*3600*24)),h=Math.floor((diff%(1000*3600*24))/(1000*3600));
+  const m=Math.floor((diff%(1000*3600))/(1000*60)),s=Math.floor((diff%(1000*60))/1000);
+  const nextAge=nextBday.getFullYear()-born.getFullYear();
+  setTxt('bday-title',`🎂 ${userData.name}'s ${nextAge}${ordinal(nextAge)} Birthday`);
+  setTxt('bday-sub',nextBday.toLocaleDateString('en',{weekday:'long',year:'numeric',month:'long',day:'numeric'}));
+  setTxt('bday-d',d);setTxt('bday-h',String(h).padStart(2,'0'));
+  setTxt('bday-m',String(m).padStart(2,'0'));setTxt('bday-s',String(s).padStart(2,'0'));
+  const ty=now.getFullYear()-born.getFullYear()-(now<new Date(now.getFullYear(),born.getMonth(),born.getDate())?1:0);
+  setTxt('bd-age',ty);setTxt('bd-next',nextAge);setTxt('bd-had',ty);setTxt('bd-left',Math.max(0,life-ty-1));
+}
+function ordinal(n){const s=['th','st','nd','rd'],v=n%100;return s[(v-20)%10]||s[v]||s[0];}
+
+/* ============================================================
+   BIRTH YEAR FACTS
+   ============================================================ */
+function renderBirthYearFacts(){
+  if(!userData)return;
+  const year=userData.dob.getFullYear();
+  setTxt('birth-year-lbl',year);
+  const facts=getBirthYearFacts(year);
+  document.getElementById('facts-grid').innerHTML=facts.map((f,i)=>`
+    <div class="fact-card" style="--fd:${i*.15}s">
+      <div class="fact-emoji">${f.emoji}</div>
+      <div><div class="fact-label">${f.label}</div><div class="fact-value">${f.value}</div></div>
+    </div>`).join('');
+}
+
+/* ============================================================
+   SLEEP STATS
+   ============================================================ */
+function renderSleepStats(){
+  if(!userData)return;
+  const now=new Date(),born=userData.dob,life=userData.lifeExpectancy;
+  const td=Math.floor((now-born)/(1000*3600*24));
+  const totalLifeDays=life*365.25;
+  const hrs=Math.floor(td*8),daysSlept=Math.floor(hrs/24);
+  const yrsSlept=(daysSlept/365.25).toFixed(1);
+  const totalSleepDays=Math.floor(totalLifeDays*8/24);
+  const pct=Math.min(100,(daysSlept/totalSleepDays)*100);
+  const remDays=Math.max(0,Math.floor((new Date(born.getTime()+life*365.25*24*3600*1000)-now)/(1000*3600*24)));
+  const stats=[
+    {icon:'😴',label:'Hours Slept',value:fmt(hrs),sub:'hours of sleep so far',bar:pct,delay:0},
+    {icon:'📅',label:'Days Asleep',value:fmt(daysSlept),sub:`${yrsSlept} years of your life`,bar:pct,delay:.1},
+    {icon:'💭',label:'Dreams Est.',value:fmt(Math.floor(td*4)),sub:'~4 dreams/night',bar:null,delay:.2},
+    {icon:'🌙',label:'Nights Remaining',value:fmt(remDays),sub:'nights of sleep left',bar:null,delay:.3},
+    {icon:'⏰',label:'Alarms Survived',value:fmt(Math.floor(td*1.2)),sub:'estimated wake-ups',bar:null,delay:.4},
+    {icon:'🛌',label:'Life Spent Sleeping',value:((totalSleepDays/totalLifeDays)*100).toFixed(1)+'%',sub:'of your life asleep',bar:null,delay:.5},
+  ];
+  document.getElementById('sleep-grid').innerHTML=stats.map(s=>`
+    <div class="sleep-card" style="--sd2:${s.delay}s;--sf:${s.delay}s">
+      <div class="sleep-icon">${s.icon}</div>
+      <div class="sleep-label">${s.label}</div>
+      <div class="sleep-value">${s.value}</div>
+      <div class="sleep-sub">${s.sub}</div>
+      ${s.bar!==null?`<div class="sleep-bar-wrap"><div class="sleep-bar" style="width:${s.bar}%"></div></div>`:''}
+    </div>`).join('');
+}
+
+/* ============================================================
+   WEEKS GRID
+   ============================================================ */
+function renderWeeksGrid(){
+  const grid=document.getElementById('weeks-grid');grid.innerHTML='';
+  const now=new Date(),born=userData.dob,total=userData.lifeExpectancy*52;
+  const lived=Math.floor((now-born)/(7*24*3600*1000));
+  for(let i=0;i<total;i++){
+    const dot=document.createElement('div');dot.className='week-dot';
+    if(i<lived-1)dot.classList.add('lived');
+    else if(i===lived-1)dot.classList.add('current');
+    else dot.classList.add('future');
+    dot.title=`Year ${Math.floor(i/52)+1}, Week ${(i%52)+1}`;
+    grid.appendChild(dot);
+  }
+}
+
+/* ============================================================
+   MILESTONES
+   ============================================================ */
+function renderMilestones(){
+  const c=document.getElementById('milestones-grid');c.innerHTML='';
+  const now=new Date(),born=userData.dob;
+  MILESTONES.forEach((m,i)=>{
+    const md=new Date(born.getFullYear()+m.age,born.getMonth(),born.getDate());
+    const isPast=now>md,isSoon=!isPast&&md-now<365*24*3600*1000;
+    const daysAgo=Math.floor((now-md)/(24*3600*1000)),daysLeft=Math.floor((md-now)/(24*3600*1000));
+    const badge=isPast?'b-done':isSoon?'b-soon':'b-future';
+    const bTxt=isPast?`✓ ${Math.floor(daysAgo/365)}y ago`:isSoon?`In ${daysLeft}d`:`Age ${m.age}`;
+    const el=document.createElement('div');el.className='milestone-card';
+    el.style=`--mf:${i*.2}s`;
+    el.innerHTML=`<div class="milestone-icon">${m.icon}</div><div><div class="milestone-title">${m.title}</div><div class="milestone-value">${m.desc} · ${md.getFullYear()}</div><span class="milestone-badge ${badge}">${bTxt}</span></div>`;
+    c.appendChild(el);
+  });
+}
+
+/* ============================================================
+   BUCKET LIST
+   ============================================================ */
+function loadBucket(){const s=localStorage.getItem('tempus_bucket');bucketItems=s?JSON.parse(s):[];}
+function saveBucket(){localStorage.setItem('tempus_bucket',JSON.stringify(bucketItems));}
+function addBucket(){
+  const inp=document.getElementById('bucket-inp');const text=inp.value.trim();
+  if(!text)return;
+  bucketItems.push({id:Date.now(),text,done:false});inp.value='';saveBucket();renderBucket();
+}
+function toggleBucket(id){const b=bucketItems.find(x=>x.id===id);if(b)b.done=!b.done;saveBucket();renderBucket();}
+function deleteBucket(id){bucketItems=bucketItems.filter(x=>x.id!==id);saveBucket();renderBucket();}
+function renderBucket(){
+  const list=document.getElementById('bucket-list'),empty=document.getElementById('bucket-empty');
+  const done=bucketItems.filter(b=>b.done).length,total=bucketItems.length;
+  document.getElementById('bprog-bar').style.width=(total?Math.round(done/total*100):0)+'%';
+  setTxt('bprog-txt',`${done} / ${total} done`);
+  list.querySelectorAll('.bucket-item').forEach(e=>e.remove());
+  empty.style.display=total===0?'flex':'none';
+  if(total===0){empty.style.display='block';return;}
+  bucketItems.forEach(item=>{
+    const el=document.createElement('div');el.className=`bucket-item${item.done?' done':''}`;
+    el.innerHTML=`<div class="bucket-check${item.done?' checked':''}" onclick="toggleBucket(${item.id})">${item.done?'✓':''}</div><div class="bucket-text">${item.text}</div><button class="bucket-del" onclick="deleteBucket(${item.id})">×</button>`;
+    list.appendChild(el);
+  });
+}
+
+/* ============================================================
+   PHOTO FILTERS
+   ============================================================ */
+const FILTERS=[
+  {name:'Original',css:'none'},
+  {name:'Young & Bright',css:'brightness(1.2) saturate(1.3) contrast(.9)'},
+  {name:'Middle Age',css:'sepia(.2) contrast(1.1) brightness(.95)'},
+  {name:'Golden Years',css:'sepia(.5) contrast(1.0) brightness(.9)'},
+  {name:'Vintage',css:'sepia(.8) contrast(1.2) saturate(.7)'},
+  {name:'B&W Legacy',css:'grayscale(1) contrast(1.1)'},
+];
+let curFilter=0;
+function renderPhotoFilters(){
+  document.getElementById('filter-btns').innerHTML=FILTERS.map((f,i)=>`<button class="filter-btn${i===0?' active':''}" onclick="applyFilter(${i})">${f.name}</button>`).join('');
+}
+function handlePhotoUpload(e){
+  const file=e.target.files[0];if(!file)return;
+  const reader=new FileReader();
+  reader.onload=ev=>{const img=new Image();img.onload=()=>{uploadedImage=img;document.getElementById('photo-result').style.display='flex';applyFilter(0);};img.src=ev.target.result;};
+  reader.readAsDataURL(file);
+}
+function applyFilter(idx){
+  curFilter=idx;
+  document.querySelectorAll('.filter-btn').forEach((b,i)=>b.classList.toggle('active',i===idx));
+  setTxt('filter-label',FILTERS[idx].name);
+  if(!uploadedImage)return;
+  const canvas=document.getElementById('photo-canvas');
+  const maxW=260,scale=Math.min(1,maxW/uploadedImage.width);
+  canvas.width=uploadedImage.width*scale;canvas.height=uploadedImage.height*scale;
+  const ctx=canvas.getContext('2d');
+  ctx.filter=FILTERS[idx].css;
+  ctx.drawImage(uploadedImage,0,0,canvas.width,canvas.height);
+}
+function downloadPhoto(){
+  const canvas=document.getElementById('photo-canvas');
+  const a=document.createElement('a');a.href=canvas.toDataURL('image/png');
+  a.download=`tempus-${FILTERS[curFilter].name.replace(/\s+/g,'-').toLowerCase()}.png`;a.click();
+}
+
+/* ============================================================
+   SHARE CARD
+   ============================================================ */
+function updateShareCard(){
+  if(!userData)return;
+  const now=new Date(),born=userData.dob,life=userData.lifeExpectancy;
+  const diffMs=now-born,totalMs=life*365.25*24*3600*1000;
+  const pct=Math.min(100,(diffMs/totalMs)*100).toFixed(1);
+  const td=Math.floor(diffMs/(1000*3600*24));
+  const ty=now.getFullYear()-born.getFullYear()-(now<new Date(now.getFullYear(),born.getMonth(),born.getDate())?1:0);
+  const remDays=Math.max(0,Math.floor((new Date(born.getTime()+totalMs)-now)/(1000*3600*24)));
+  setTxt('share-pct',pct+'%');
+  setTxt('share-line',`of ${userData.name}'s life lived`);
+  setTxt('share-age',ty);setTxt('share-days',fmt(td));setTxt('share-rem',fmt(remDays));
+}
+function downloadShareCard(){
+  const canvas=document.createElement('canvas');canvas.width=600;canvas.height=340;
+  const ctx=canvas.getContext('2d');
+  const grad=ctx.createLinearGradient(0,0,600,340);grad.addColorStop(0,'#0f0e1a');grad.addColorStop(1,'#1a1530');
+  ctx.fillStyle=grad;ctx.fillRect(0,0,600,340);
+  const rg=ctx.createRadialGradient(300,0,0,300,0,320);rg.addColorStop(0,'rgba(232,200,122,.07)');rg.addColorStop(1,'transparent');
+  ctx.fillStyle=rg;ctx.fillRect(0,0,600,340);
+  ctx.fillStyle='#e8c87a';ctx.font='11px monospace';ctx.textAlign='center';ctx.fillText('⧖  T E M P U S',300,38);
+  ctx.font='bold 76px serif';
+  const pg=ctx.createLinearGradient(200,60,400,140);pg.addColorStop(0,'#fff0c0');pg.addColorStop(1,'#b8a9ff');
+  ctx.fillStyle=pg;ctx.fillText(document.getElementById('share-pct').textContent,300,128);
+  ctx.fillStyle='rgba(200,190,220,.55)';ctx.font='300 15px monospace';
+  ctx.fillText(document.getElementById('share-line').textContent,300,158);
+  [{v:document.getElementById('share-age').textContent,l:'YEARS OLD',x:150,c:'#e8c87a'},
+   {v:document.getElementById('share-days').textContent,l:'DAYS LIVED',x:300,c:'#b8a9ff'},
+   {v:document.getElementById('share-rem').textContent,l:'DAYS LEFT',x:450,c:'#78ffd6'}
+  ].forEach(s=>{
+    ctx.font='bold 26px serif';ctx.fillStyle=s.c;ctx.textAlign='center';ctx.fillText(s.v,s.x,216);
+    ctx.font='300 9px monospace';ctx.fillStyle='rgba(140,130,170,.65)';ctx.fillText(s.l,s.x,234);
+  });
+  ctx.font='300 10px monospace';ctx.fillStyle='rgba(90,80,110,.6)';ctx.fillText('tempus.life',300,296);
+  const a=document.createElement('a');a.href=canvas.toDataURL('image/png');a.download='tempus-stats.png';a.click();
+}
+function copyShare(){
+  if(!userData)return;
+  const txt=`⧖ My Life on Tempus\n\n${document.getElementById('share-pct').textContent} of my expected life lived.\n🎂 Age: ${document.getElementById('share-age').textContent}\n☀️ Days lived: ${document.getElementById('share-days').textContent}\n🌅 Days remaining: ~${document.getElementById('share-rem').textContent}\n\ntempus.life`;
+  navigator.clipboard.writeText(txt).then(()=>alert('Copied!')).catch(()=>alert(txt));
+}
+
+/* ============================================================
+   QUOTES
+   ============================================================ */
+let lastQ=-1;
+function setRandomQuote(){
+  let idx;do{idx=Math.floor(Math.random()*QUOTES.length);}while(idx===lastQ);
+  lastQ=idx;const q=QUOTES[idx];
+  const et=document.getElementById('quote-text'),ea=document.getElementById('quote-author');
+  if(!et||!ea)return;
+  et.style.opacity=0;ea.style.opacity=0;
+  setTimeout(()=>{et.textContent=`"${q.text}"`;ea.textContent=`— ${q.author}`;et.style.opacity=1;ea.style.opacity=1;},400);
+}
+
+/* ============================================================
+   AMBIENT MUSIC
+   ============================================================ */
+function createNoise(ctx,freq,gain){
+  const buf=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate);
+  const data=buf.getChannelData(0);for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
+  const src=ctx.createBufferSource();src.buffer=buf;src.loop=true;
+  const filt=ctx.createBiquadFilter();filt.type='bandpass';filt.frequency.value=freq;filt.Q.value=0.5;
+  const gn=ctx.createGain();gn.gain.value=gain;
+  src.connect(filt);filt.connect(gn);gn.connect(ctx.destination);src.start();
+  return{source:src,gainNode:gn};
+}
+const TRACKS={rain:{name:'🌧 Rain',freqs:[200,400,800,1600,3200]},ocean:{name:'🌊 Ocean',freqs:[80,160,320]},forest:{name:'🌲 Forest',freqs:[300,600,1200,2400]},space:{name:'🌌 Space Hum',freqs:[40,80]},fire:{name:'🔥 Fireplace',freqs:[100,200,400,800]}};
+function toggleMusic(){musicPlaying?stopMusic():startMusic();}
+function startMusic(){
+  if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+  if(audioCtx.state==='suspended')audioCtx.resume();
+  const track=TRACKS[document.getElementById('music-sel').value];
+  musicNodes=track.freqs.map(f=>createNoise(audioCtx,f,0.08/track.freqs.length));
+  musicPlaying=true;
+  const bar=document.getElementById('music-bar');bar.classList.add('show');
+  setTxt('music-title',track.name);
+  document.getElementById('music-btn').classList.add('music-on');
+  document.getElementById('music-btn').textContent='🎵 Playing';
+  renderVis();
+}
+function stopMusic(){
+  if(musicNodes)musicNodes.forEach(n=>{try{n.source.stop();}catch(e){}});
+  musicNodes=null;musicPlaying=false;
+  document.getElementById('music-bar').classList.remove('show');
+  const btn=document.getElementById('music-btn');if(btn){btn.classList.remove('music-on');btn.textContent='🎵 Ambient';}
+}
+function changeTrack(){if(musicPlaying){stopMusic();startMusic();}}
+function renderVis(){
+  const wrap=document.getElementById('vis-wrap');wrap.innerHTML='';
+  for(let i=0;i<14;i++){const b=document.createElement('div');b.className='vis-bar';b.style.cssText=`--vd:${.3+Math.random()*.5}s;--vdelay:-${Math.random()*.4}s;--vh:${6+Math.random()*16}px;`;wrap.appendChild(b);}
+}
+
+/* ============================================================
+   UTILS
+   ============================================================ */
+function fmt(n){return Number(n).toLocaleString();}
+function fmtBig(n){if(n>=1e9)return(n/1e9).toFixed(1)+'B';if(n>=1e6)return(n/1e6).toFixed(1)+'M';return Number(n).toLocaleString();}
+
+/* ============================================================
+   RESTORE SESSION
+   ============================================================ */
+window.addEventListener('load',()=>{
+  const saved=localStorage.getItem('tempus_user');
+  if(saved){try{const d=JSON.parse(saved);userData={name:d.name,dob:new Date(d.dob),lifeExpectancy:d.lifeExpectancy};document.getElementById('inp-name').value=d.name;document.getElementById('inp-dob').value=d.dob;document.getElementById('life-slider').value=d.lifeExpectancy;setTxt('life-val',d.lifeExpectancy);loadBucket();launch();}catch(e){localStorage.removeItem('tempus_user');}}
+  // Spawn DOM stars
+  const body=document.body;
+  for(let i=0;i<120;i++){const s=document.createElement('div');s.className='star';const sz=Math.random()*1.8+.3;s.style.cssText=`width:${sz}px;height:${sz}px;left:${Math.random()*100}%;top:${Math.random()*100}%;--sd:${3+Math.random()*6}s;--sdelay:-${Math.random()*6}s;--smin:${.06+Math.random()*.12};--smax:${.4+Math.random()*.5};`;body.appendChild(s);}
+});
+</script>
+</body>
+</html>
